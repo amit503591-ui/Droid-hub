@@ -82,7 +82,7 @@ jobs:
         run: rm -f "${{ github.workspace }}/my-upload-key.jks"
 
       - name: Upload Signed Release APK Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: droidhub-signed-release-apk
           path: app/build/outputs/apk/release/*.apk
