@@ -83,3 +83,35 @@ jobs:
           name: droidhub-signed-release-apk
           path: app/build/outputs/apk/release/*.apk
           retention-days: 30
+
+      - name: Publish Signed APK to GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          APK_PATH=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          if [ -z "$APK_PATH" ]; then
+            echo "::error::No release APK found to publish"
+            exit 1
+          fi
+
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            RELEASE_TAG="${GITHUB_REF_NAME}"
+          else
+            RELEASE_TAG="v1.0.${GITHUB_RUN_NUMBER}"
+          fi
+
+          RELEASE_APK="DroidHub-${RELEASE_TAG}-release.apk"
+          cp "$APK_PATH" "$RELEASE_APK"
+          SHA256="$(sha256sum "$RELEASE_APK" | awk '{print $1}')"
+
+          NOTES="$(printf 'Signed Android Release APK built with R8 shrinking and verified v2/v3 APK signature schemes.\n\n- **File:** `%s`\n- **SHA-256:** `%s`\n- **Commit:** `%s`' "$RELEASE_APK" "$SHA256" "$GITHUB_SHA")"
+
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "$RELEASE_APK" --clobber
+            gh release edit "$RELEASE_TAG" --notes "$NOTES" --latest
+          else
+            gh release create "$RELEASE_TAG" "$RELEASE_APK" \
+              --title "DroidHub ${RELEASE_TAG}" \
+              --notes "$NOTES" \
+              --latest
+          fi
