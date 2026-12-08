@@ -1,0 +1,43 @@
+package com.example.ui.theme
+
+import androidx.compose.ui.graphics.Color
+
+// Dark Palette — Obsidian Slate & Cyber Emerald
+val ObsidianBg = Color(0xFF090E14)
+val ObsidianSurface = Color(0xFF101822)
+val ObsidianSurfaceHigh = Color(0xFF172230)
+val ObsidianSurfaceHighest = Color(0xFF1E2C3E)
+val EmeraldPrimaryDark = Color(0xFF00E599)
+val EmeraldOnPrimaryDark = Color(0xFF002114)
+val EmeraldContainerDark = Color(0xFF004D33)
+val EmeraldOnContainerDark = Color(0xFF8CFFD0)
+val CyanSecondaryDark = Color(0xFF38BDF8)
+val CyanOnSecondaryDark = Color(0xFF002436)
+val CyanContainerDark = Color(0xFF0C3B59)
+val CyanOnContainerDark = Color(0xFFC2EBFF)
+val AmberTertiaryDark = Color(0xFFFBBF24)
+val AmberContainerDark = Color(0xFF4A3500)
+val TextPrimaryDark = Color(0xFFECF2F8)
+val TextSecondaryDark = Color(0xFF94A3B8)
+val OutlineDark = Color(0xFF28384D)
+val ErrorRedDark = Color(0xFFFF6B7A)
+
+// Light Palette — Crisp Porcelain & Forest Emerald
+val PorcelainBg = Color(0xFFF4F7FB)
+val PorcelainSurface = Color(0xFFFFFFFF)
+val PorcelainSurfaceHigh = Color(0xFFEDF2F7)
+val PorcelainSurfaceHighest = Color(0xFFE2E9F2)
+val EmeraldPrimaryLight = Color(0xFF00875A)
+val EmeraldOnPrimaryLight = Color(0xFFFFFFFF)
+val EmeraldContainerLight = Color(0xFFD1FAE5)
+val EmeraldOnContainerLight = Color(0xFF003824)
+val CyanSecondaryLight = Color(0xFF0284C7)
+val CyanOnSecondaryLight = Color(0xFFFFFFFF)
+val CyanContainerLight = Color(0xFFE0F2FE)
+val CyanOnContainerLight = Color(0xFF073B59)
+val AmberTertiaryLight = Color(0xFFD97706)
+val AmberContainerLight = Color(0xFFFEF3C7)
+val TextPrimaryLight = Color(0xFF0F172A)
+val TextSecondaryLight = Color(0xFF475569)
+val OutlineLight = Color(0xFFCBD5E1)
+val ErrorRedLight = Color(0xFFDC2626)

@@ -1,0 +1,6 @@
+{
+  "name": "DroidHub",
+  "description": "Zero-login Android APK & XAPK store featuring 5,000+ indexed apps and games, Android 4.4-15 legacy version archives, live GitHub Releases and F-Droid sync, mirror health scanner, and APK requests.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

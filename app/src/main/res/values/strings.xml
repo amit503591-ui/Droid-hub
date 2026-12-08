@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">DroidHub</string>
+    <string name="store_tagline">Zero-Login Direct APK &amp; XAPK Archive</string>
+    <string name="search_placeholder">Search 5,000+ apps, games, or package ID…</string>
+    <string name="section_most_popular">Most Downloaded &amp; Popular</string>
+    <string name="section_github_sync">Synced from GitHub &amp; F-Droid</string>
+    <string name="section_catalog_index">Indexed Android Catalog</string>
+    <string name="btn_request_apk">Request APK</string>
+    <string name="btn_sync_now">Sync Releases</string>
+    <string name="btn_download_direct">Direct Download</string>
+    <string name="gdpr_banner_title">Privacy &amp; Cookie Preferences</string>
+    <string name="gdpr_banner_body">DroidHub uses essential storage for local archive caching and optional Adsterra slots to keep zero-login APK downloads free.</string>
+    <string name="gdpr_accept_all">Accept All</string>
+    <string name="gdpr_essential_only">Essential Only</string>
+    <string name="gdpr_privacy_link">Privacy Policy</string>
+    <string name="tab_store">Store</string>
+    <string name="tab_sync">GitHub/F-Droid</string>
+    <string name="tab_mirrors">Mirrors</string>
+    <string name="tab_pages">Pages &amp; SEO</string>
+</resources>
