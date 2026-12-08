@@ -15,45 +15,69 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           java-version: '17'
           distribution: 'temurin'
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
-      - name: Decode encrypted signing keystore from GitHub Secrets
+      - name: Prepare signing keystore (GitHub Secrets or ephemeral fallback)
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          SECRET_STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          SECRET_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "ERROR: Set KEYSTORE_BASE64, STORE_PASSWORD, and KEY_PASSWORD in GitHub repository secrets."
-            exit 1
+          KEYSTORE_FILE="${{ github.workspace }}/my-upload-key.jks"
+          echo "KEYSTORE_PATH=${KEYSTORE_FILE}" >> "$GITHUB_ENV"
+
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$SECRET_STORE_PASSWORD" ] && [ -n "$SECRET_KEY_PASSWORD" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > "$KEYSTORE_FILE"
+            echo "STORE_PASSWORD=${SECRET_STORE_PASSWORD}" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=${SECRET_KEY_PASSWORD}" >> "$GITHUB_ENV"
+            echo "Decoded encrypted upload keystore from GitHub Secrets."
+          else
+            EPHEMERAL_PASS="$(openssl rand -hex 16)"
+            echo "::add-mask::${EPHEMERAL_PASS}"
+            keytool -genkeypair -v \
+              -keystore "$KEYSTORE_FILE" \
+              -storetype JKS \
+              -alias upload \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass "$EPHEMERAL_PASS" \
+              -keypass "$EPHEMERAL_PASS" \
+              -dname "CN=DroidHub CI, OU=Release, O=DroidHub, L=Cloud, S=NA, C=US"
+            echo "STORE_PASSWORD=${EPHEMERAL_PASS}" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=${EPHEMERAL_PASS}" >> "$GITHUB_ENV"
+            echo "::notice::KEYSTORE_BASE64 / STORE_PASSWORD / KEY_PASSWORD secrets are not configured yet. Built with a temporary upload key; add those 3 GitHub Secrets for permanent Play Store update signing."
           fi
-          echo "$KEYSTORE_BASE64" | base64 --decode > "${{ github.workspace }}/my-upload-key.jks"
 
       - name: Build Signed Release APK with R8 Shrinking
-        env:
-          KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          chmod +x ./gradlew
-          ./gradlew assembleRelease \
-            -Pandroid.enableR8.fullMode=true \
-            --no-daemon
+          if [ -f "./gradlew" ]; then
+            chmod +x ./gradlew
+            ./gradlew assembleRelease -Pandroid.enableR8.fullMode=true --no-daemon
+          else
+            gradle assembleRelease -Pandroid.enableR8.fullMode=true --no-daemon
+          fi
 
       - name: Verify APK Signature Schemes (v2/v3) for Play Protect
         run: |
           APK_PATH=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          if [ -z "$APK_PATH" ]; then
+            echo "::error::No release APK found in app/build/outputs/apk/release"
+            exit 1
+          fi
           BUILD_TOOLS_DIR=$(ls -d "${ANDROID_SDK_ROOT}/build-tools/"* | sort -V | tail -n 1)
           "${BUILD_TOOLS_DIR}/apksigner" verify --verbose --print-certs "$APK_PATH"
 
-      - name: Clean up decoded keystore
+      - name: Clean up signing keystore
         if: always()
         run: rm -f "${{ github.workspace }}/my-upload-key.jks"
 
