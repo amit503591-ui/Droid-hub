@@ -25,6 +25,8 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: current
 
       - name: Prepare signing keystore (GitHub Secrets or ephemeral fallback)
         env:
@@ -55,17 +57,11 @@ jobs:
               -dname "CN=DroidHub CI, OU=Release, O=DroidHub, L=Cloud, S=NA, C=US"
             echo "STORE_PASSWORD=${EPHEMERAL_PASS}" >> "$GITHUB_ENV"
             echo "KEY_PASSWORD=${EPHEMERAL_PASS}" >> "$GITHUB_ENV"
-            echo "::notice::KEYSTORE_BASE64 / STORE_PASSWORD / KEY_PASSWORD secrets are not configured yet. Built with a temporary upload key; add those 3 GitHub Secrets for permanent Play Store update signing."
+            echo "Built with a temporary upload key; add KEYSTORE_BASE64, STORE_PASSWORD, and KEY_PASSWORD in GitHub Secrets for permanent Play Store update signing."
           fi
 
       - name: Build Signed Release APK with R8 Shrinking
-        run: |
-          if [ -f "./gradlew" ]; then
-            chmod +x ./gradlew
-            ./gradlew assembleRelease -Pandroid.enableR8.fullMode=true --no-daemon
-          else
-            gradle assembleRelease -Pandroid.enableR8.fullMode=true --no-daemon
-          fi
+        run: gradle assembleRelease -Pandroid.enableR8.fullMode=true --no-daemon
 
       - name: Verify APK Signature Schemes (v2/v3) for Play Protect
         run: |
