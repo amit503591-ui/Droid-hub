@@ -5,6 +5,40 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <!-- Play-policy compliant package visibility (avoids restricted QUERY_ALL_PACKAGES) -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <package android:name="io.github.amit503591.tripperpod" />
+        <package android:name="io.github.amit503591.pulsescore" />
+        <package android:name="io.github.amit503591.divyabhakti" />
+        <package android:name="io.github.amit503591.wallpapers" />
+        <package android:name="com.mojang.minecraftpe" />
+        <package android:name="com.tencent.ig" />
+        <package android:name="com.pubg.imobile" />
+        <package android:name="com.dts.freefiremax" />
+        <package android:name="com.whatsapp" />
+        <package android:name="org.videolan.vlc" />
+        <package android:name="org.schabi.newpipe" />
+        <package android:name="com.roblox.client" />
+        <package android:name="org.telegram.messenger" />
+        <package android:name="org.ppsspp.ppsspp" />
+        <package android:name="com.miHoYo.GenshinImpact" />
+        <package android:name="com.spotify.music" />
+        <package android:name="com.discord" />
+        <package android:name="com.instagram.android" />
+        <package android:name="org.mozilla.firefox" />
+        <package android:name="com.brave.browser" />
+        <package android:name="com.termux" />
+        <package android:name="org.fdroid.fdroid" />
+        <package android:name="de.danoeh.antennapod" />
+        <package android:name="app.organicmaps" />
+        <package android:name="org.thoughtcrime.securesms" />
+        <package android:name="com.x8bit.bitwarden" />
+    </queries>
+
     <application
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"

@@ -22,10 +22,14 @@ import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.Policy
 import androidx.compose.material.icons.filled.Radar
 import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.Policy
 import androidx.compose.material.icons.outlined.Radar
 import androidx.compose.material.icons.outlined.Storefront
+import androidx.compose.material.icons.outlined.SystemUpdate
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -56,6 +60,7 @@ import com.example.ui.screens.MirrorHealthScreen
 import com.example.ui.screens.PagesAndSeoHubScreen
 import com.example.ui.screens.StandardPageReaderModal
 import com.example.ui.screens.StoreHomeScreen
+import com.example.ui.screens.UpdatesScreen
 import com.example.ui.screens.UpstreamSyncScreen
 import com.example.ui.theme.DroidHubTheme
 import com.example.ui.viewmodel.DroidHubViewModel
@@ -99,8 +104,12 @@ private fun DroidHubAppShell(viewModel: DroidHubViewModel) {
     val activeStandardPage by viewModel.activeStandardPage.collectAsStateWithLifecycle()
     val seoJsonLd by viewModel.seoJsonLd.collectAsStateWithLifecycle()
     val xmlSitemap by viewModel.xmlSitemap.collectAsStateWithLifecycle()
+    val updateReport by viewModel.updateReport.collectAsStateWithLifecycle()
+    val isCheckingUpdates by viewModel.isCheckingUpdates.collectAsStateWithLifecycle()
+    val installedStatusByPackageId by viewModel.installedStatusByPackageId.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
+    val pendingUpdatesCount = updateReport.updatesAvailable.size
 
     LaunchedEffect(Unit) {
         viewModel.snackbarEvents.collect { msg ->
@@ -118,6 +127,7 @@ private fun DroidHubAppShell(viewModel: DroidHubViewModel) {
     val navItems = remember {
         listOf(
             Triple(StoreTab.STORE, "Store", Icons.Filled.Storefront to Icons.Outlined.Storefront),
+            Triple(StoreTab.UPDATES, "Updates", Icons.Filled.SystemUpdate to Icons.Outlined.SystemUpdate),
             Triple(StoreTab.SYNC, "Sync", Icons.Filled.CloudSync to Icons.Outlined.CloudSync),
             Triple(StoreTab.MIRRORS, "Mirrors", Icons.Filled.Radar to Icons.Outlined.Radar),
             Triple(StoreTab.PAGES, "Pages", Icons.Filled.Policy to Icons.Outlined.Policy)
@@ -137,7 +147,7 @@ private fun DroidHubAppShell(viewModel: DroidHubViewModel) {
                     totalIndexedCount = totalIndexedCount,
                     isDarkMode = isDarkMode,
                     accentPalette = accentPalette,
-                    isRefreshing = isRefreshing,
+                    isRefreshing = isRefreshing || isCheckingUpdates,
                     onToggleTheme = viewModel::toggleDarkMode,
                     onSelectPalette = viewModel::selectAccentPalette,
                     onRefreshSync = viewModel::pullToRefreshSync,
@@ -166,12 +176,25 @@ private fun DroidHubAppShell(viewModel: DroidHubViewModel) {
                                     selected = selected,
                                     onClick = { viewModel.selectTab(tab) },
                                     icon = {
-                                        Icon(
-                                            imageVector = if (selected) icons.first else icons.second,
-                                            contentDescription = label
-                                        )
+                                        if (tab == StoreTab.UPDATES && pendingUpdatesCount > 0) {
+                                            BadgedBox(
+                                                badge = {
+                                                    Badge { Text(pendingUpdatesCount.toString()) }
+                                                }
+                                            ) {
+                                                Icon(
+                                                    imageVector = if (selected) icons.first else icons.second,
+                                                    contentDescription = label
+                                                )
+                                            }
+                                        } else {
+                                            Icon(
+                                                imageVector = if (selected) icons.first else icons.second,
+                                                contentDescription = label
+                                            )
+                                        }
                                     },
-                                    label = { Text(label) },
+                                    label = { Text(label, maxLines = 1) },
                                     modifier = Modifier.testTag("nav_tab_${tab.name.lowercase()}")
                                 )
                             }
@@ -195,10 +218,23 @@ private fun DroidHubAppShell(viewModel: DroidHubViewModel) {
                                 selected = selected,
                                 onClick = { viewModel.selectTab(tab) },
                                 icon = {
-                                    Icon(
-                                        imageVector = if (selected) icons.first else icons.second,
-                                        contentDescription = label
-                                    )
+                                    if (tab == StoreTab.UPDATES && pendingUpdatesCount > 0) {
+                                        BadgedBox(
+                                            badge = {
+                                                Badge { Text(pendingUpdatesCount.toString()) }
+                                            }
+                                        ) {
+                                            Icon(
+                                                imageVector = if (selected) icons.first else icons.second,
+                                                contentDescription = label
+                                            )
+                                        }
+                                    } else {
+                                        Icon(
+                                            imageVector = if (selected) icons.first else icons.second,
+                                            contentDescription = label
+                                        )
+                                    }
                                 },
                                 label = { Text(label) }
                             )
@@ -219,6 +255,7 @@ private fun DroidHubAppShell(viewModel: DroidHubViewModel) {
                             totalIndexedCount = totalIndexedCount,
                             popularPackages = popularPackages,
                             catalogPackages = catalogPackages,
+                            installedStatusByPackageId = installedStatusByPackageId,
                             searchQuery = searchQuery,
                             selectedCategory = selectedCategory,
                             isRefreshing = isRefreshing,
@@ -231,6 +268,17 @@ private fun DroidHubAppShell(viewModel: DroidHubViewModel) {
                             onLoadMore = viewModel::loadMorePackages,
                             onRequestApk = viewModel::openRequestSheet,
                             onOpenPage = viewModel::openStandardPage,
+                            modifier = contentModifier
+                        )
+
+                        StoreTab.UPDATES -> UpdatesScreen(
+                            report = updateReport,
+                            isChecking = isCheckingUpdates,
+                            gdprConsent = gdprConsent,
+                            onCheckForUpdates = { viewModel.checkForDeviceUpdates(syncUpstreamFirst = true) },
+                            onInspectPackage = viewModel::openInspector,
+                            onDirectDownload = viewModel::downloadBuild,
+                            onIndexDeviceApp = viewModel::indexDeviceApp,
                             modifier = contentModifier
                         )
 
@@ -277,6 +325,7 @@ private fun DroidHubAppShell(viewModel: DroidHubViewModel) {
     inspectedPackage?.let { pkg ->
         AppInspectorModal(
             pkg = pkg,
+            installedStatus = installedStatusByPackageId[pkg.packageId],
             gdprConsent = gdprConsent,
             isScanningThisMirror = scanningPackageId == pkg.packageId,
             onDismiss = viewModel::closeInspector,

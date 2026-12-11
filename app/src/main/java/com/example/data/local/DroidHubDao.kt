@@ -81,6 +81,12 @@ interface DroidHubDao {
     @Query("SELECT * FROM apk_packages WHERE packageId = :packageId LIMIT 1")
     suspend fun getByPackageId(packageId: String): ApkPackage?
 
+    @Query("SELECT * FROM apk_packages WHERE packageId IN (:packageIds)")
+    suspend fun getByPackageIds(packageIds: List<String>): List<ApkPackage>
+
+    @Query("SELECT packageId FROM apk_packages WHERE isPopular = 1 OR sourceType IN ('GITHUB', 'FDROID', 'REQUESTED')")
+    suspend fun getTrackedPackageIds(): List<String>
+
     @Query("SELECT * FROM apk_packages ORDER BY downloadsCount DESC LIMIT 100")
     suspend fun getTopPackagesForSitemap(): List<ApkPackage>
 

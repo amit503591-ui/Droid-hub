@@ -57,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.local.InstalledAppUpdateItem
 import com.example.data.model.ApkPackage
 import com.example.data.model.ApkVersionBuild
 import com.example.data.model.GdprConsent
@@ -86,6 +87,7 @@ fun StoreHomeScreen(
     totalIndexedCount: Int,
     popularPackages: List<ApkPackage>,
     catalogPackages: List<ApkPackage>,
+    installedStatusByPackageId: Map<String, InstalledAppUpdateItem> = emptyMap(),
     searchQuery: String,
     selectedCategory: String,
     isRefreshing: Boolean,
@@ -324,6 +326,7 @@ fun StoreHomeScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         AppCatalogRowCard(
                             pkg = pkg,
+                            installedStatus = installedStatusByPackageId[pkg.packageId],
                             onInspect = { onInspectPackage(pkg) },
                             onDirectDownload = {
                                 val latest = pkg.parsedVersions().first()
@@ -571,7 +574,8 @@ fun AppCatalogRowCard(
     pkg: ApkPackage,
     onInspect: () -> Unit,
     onDirectDownload: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    installedStatus: InstalledAppUpdateItem? = null
 ) {
     Surface(
         modifier = modifier
@@ -581,7 +585,14 @@ fun AppCatalogRowCard(
             .testTag("catalog_item_${pkg.packageId}"),
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        border = BorderStroke(
+            width = if (installedStatus?.hasUpdate == true) 1.5.dp else 1.dp,
+            color = if (installedStatus?.hasUpdate == true) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.outlineVariant
+            }
+        )
     ) {
         Row(
             modifier = Modifier
@@ -611,9 +622,21 @@ fun AppCatalogRowCard(
                 }
 
                 Text(
-                    text = pkg.packageId,
+                    text = if (installedStatus != null) {
+                        if (installedStatus.hasUpdate) {
+                            "Installed v${installedStatus.installedVersionName} → v${pkg.latestVersion}"
+                        } else {
+                            "Installed v${installedStatus.installedVersionName} • Up to date"
+                        }
+                    } else {
+                        pkg.packageId
+                    },
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (installedStatus?.hasUpdate == true) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -664,17 +687,17 @@ fun AppCatalogRowCard(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Download,
-                        contentDescription = "Download ${pkg.name}",
+                        contentDescription = if (installedStatus?.hasUpdate == true) "Update ${pkg.name}" else "Download ${pkg.name}",
                         modifier = Modifier.size(15.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = "${pkg.sizeMb} MB",
+                        text = if (installedStatus?.hasUpdate == true) "Update" else "${pkg.sizeMb} MB",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
                     )
                 }
                 Text(
-                    text = pkg.format,
+                    text = if (installedStatus?.hasUpdate == true) "${pkg.sizeMb} MB" else pkg.format,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.secondary
                 )

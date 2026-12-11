@@ -3,7 +3,10 @@ package com.example.ui.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.local.DeviceInstalledApp
+import com.example.data.local.DeviceUpdateReport
 import com.example.data.local.DroidHubDatabase
+import com.example.data.local.InstalledAppUpdateItem
 import com.example.data.local.PreferencesStore
 import com.example.data.model.ApkPackage
 import com.example.data.model.ApkVersionBuild
@@ -24,11 +27,13 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 enum class StoreTab {
     STORE,
+    UPDATES,
     SYNC,
     MIRRORS,
     PAGES
@@ -80,6 +85,17 @@ class DroidHubViewModel(application: Application) : AndroidViewModel(application
     private val _xmlSitemap = MutableStateFlow("")
     val xmlSitemap: StateFlow<String> = _xmlSitemap.asStateFlow()
 
+    private val _updateReport = MutableStateFlow(DeviceUpdateReport())
+    val updateReport: StateFlow<DeviceUpdateReport> = _updateReport.asStateFlow()
+
+    private val _isCheckingUpdates = MutableStateFlow(false)
+    val isCheckingUpdates: StateFlow<Boolean> = _isCheckingUpdates.asStateFlow()
+
+    val installedStatusByPackageId: StateFlow<Map<String, InstalledAppUpdateItem>> =
+        _updateReport.map { report ->
+            (report.updatesAvailable + report.upToDateApps).associateBy { it.apkPackage.packageId }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
     private val _snackbarEvents = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val snackbarEvents: SharedFlow<String> = _snackbarEvents.asSharedFlow()
 
@@ -127,8 +143,11 @@ class DroidHubViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             repository.ensureSeeded()
             refreshSeoArtifacts()
-            // Perform non-blocking live sync of user's GitHub repos & F-Droid on launch
+            // Initial fast local scan of installed apps on device
+            _updateReport.value = repository.checkInstalledAppUpdates(syncUpstreamFirst = false)
+            // Non-blocking live sync of user's GitHub repos & F-Droid on launch, then re-check updates
             repository.syncAllUpstreamSources()
+            _updateReport.value = repository.checkInstalledAppUpdates(syncUpstreamFirst = false)
         }
     }
 
@@ -185,9 +204,42 @@ class DroidHubViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             _isRefreshing.value = true
             val summary = repository.syncAllUpstreamSources()
+            _updateReport.value = repository.checkInstalledAppUpdates(syncUpstreamFirst = false)
             refreshSeoArtifacts()
             _isRefreshing.value = false
             _snackbarEvents.tryEmit(summary)
+        }
+    }
+
+    fun checkForDeviceUpdates(syncUpstreamFirst: Boolean = true) {
+        if (_isCheckingUpdates.value) return
+        viewModelScope.launch {
+            _isCheckingUpdates.value = true
+            val report = repository.checkInstalledAppUpdates(syncUpstreamFirst = syncUpstreamFirst)
+            _updateReport.value = report
+            _isCheckingUpdates.value = false
+            val msg = when {
+                report.updatesAvailable.isNotEmpty() ->
+                    "Found ${report.updatesAvailable.size} update(s) across ${report.totalInstalledScanned} installed apps"
+                report.totalInstalledScanned > 0 ->
+                    "All ${report.upToDateApps.size} tracked apps are up to date (${report.totalInstalledScanned} scanned)"
+                else ->
+                    "Device scan completed"
+            }
+            _snackbarEvents.tryEmit(msg)
+        }
+    }
+
+    fun indexDeviceApp(deviceApp: DeviceInstalledApp) {
+        viewModelScope.launch {
+            _isCheckingUpdates.value = true
+            val (added, message) = repository.indexInstalledDeviceApp(deviceApp)
+            _updateReport.value = repository.checkInstalledAppUpdates(syncUpstreamFirst = false)
+            _isCheckingUpdates.value = false
+            _snackbarEvents.tryEmit(message)
+            if (added != null) {
+                _inspectedPackage.value = added
+            }
         }
     }
 

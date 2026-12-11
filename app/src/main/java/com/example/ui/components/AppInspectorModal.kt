@@ -51,6 +51,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.data.local.InstalledAppUpdateItem
 import com.example.data.model.ApkPackage
 import com.example.data.model.ApkVersionBuild
 import com.example.data.model.GdprConsent
@@ -60,6 +61,7 @@ import com.example.data.model.MirrorHealthStatus
 @Composable
 fun AppInspectorModal(
     pkg: ApkPackage,
+    installedStatus: InstalledAppUpdateItem?,
     gdprConsent: GdprConsent,
     isScanningThisMirror: Boolean,
     onDismiss: () -> Unit,
@@ -187,7 +189,47 @@ fun AppInspectorModal(
                 }
             }
 
-            // Primary Direct Download CTA
+            // Installed on Device Status Banner (if detected)
+            if (installedStatus != null) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (installedStatus.hasUpdate) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("inspector_installed_status_banner")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Filled.CheckCircle,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = if (installedStatus.hasUpdate) {
+                                    "Installed v${installedStatus.installedVersionName} • Update to v${pkg.latestVersion}"
+                                } else {
+                                    "Installed on device (v${installedStatus.installedVersionName}) • Up to date"
+                                },
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Primary Direct Download / Update CTA
             Button(
                 onClick = { onDownloadBuild(pkg, activeBuild) },
                 modifier = Modifier
@@ -203,7 +245,11 @@ fun AppInspectorModal(
                 Icon(Icons.Filled.Download, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Direct Download ${activeBuild.format} (${activeBuild.sizeMb} MB)",
+                    text = if (installedStatus?.hasUpdate == true) {
+                        "Update to v${activeBuild.versionName} (${activeBuild.sizeMb} MB)"
+                    } else {
+                        "Direct Download ${activeBuild.format} (${activeBuild.sizeMb} MB)"
+                    },
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
                 )
             }

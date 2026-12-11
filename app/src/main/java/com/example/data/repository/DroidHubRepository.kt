@@ -6,7 +6,10 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Environment
 import com.example.data.local.CatalogSeedData
+import com.example.data.local.DeviceInstalledApp
+import com.example.data.local.DeviceUpdateReport
 import com.example.data.local.DroidHubDao
+import com.example.data.local.InstalledAppScanner
 import com.example.data.local.PreferencesStore
 import com.example.data.model.ApkPackage
 import com.example.data.model.ApkVersionBuild
@@ -34,6 +37,8 @@ class DroidHubRepository(
     private val prefs: PreferencesStore,
     private val syncService: UpstreamSyncService
 ) {
+
+    private val installedAppScanner = InstalledAppScanner(context)
 
     val totalCount: Flow<Int> = dao.observeTotalCount()
     val popularPackages: Flow<List<ApkPackage>> = dao.observePopularPackages()
@@ -282,6 +287,37 @@ class DroidHubRepository(
         dao.upsertPackage(newPkg)
         newPkg to "Auto-added ${newPkg.name} to DroidHub catalog!"
     }
+
+    suspend fun checkInstalledAppUpdates(syncUpstreamFirst: Boolean = false): DeviceUpdateReport =
+        withContext(Dispatchers.IO) {
+            if (syncUpstreamFirst) {
+                syncAllUpstreamSources()
+            }
+            val trackedIds = dao.getTrackedPackageIds()
+            installedAppScanner.scanInstalledApps(
+                catalogLookup = { ids -> dao.getByPackageIds(ids) },
+                extraKnownPackageIds = trackedIds
+            )
+        }
+
+    suspend fun indexInstalledDeviceApp(deviceApp: DeviceInstalledApp): Pair<ApkPackage?, String> =
+        withContext(Dispatchers.IO) {
+            // Try live F-Droid lookup first in case this installed app is an open-source F-Droid package
+            val fdroidRes = syncService.fetchFDroidPackage(deviceApp.packageId)
+            if (fdroidRes.success && fdroidRes.apkPackage != null) {
+                val pkg = fdroidRes.apkPackage.copy(name = deviceApp.label)
+                dao.upsertPackage(pkg)
+                return@withContext pkg to "Synced ${deviceApp.label} from F-Droid (v${pkg.latestVersion})"
+            }
+            submitAndAutoAddApkRequest(
+                appName = deviceApp.label,
+                packageIdInput = deviceApp.packageId,
+                category = "Tools",
+                format = "APK",
+                repoOrMirrorInput = "",
+                notes = "Indexed from installed device package (${deviceApp.packageId}, v${deviceApp.installedVersionName})."
+            )
+        }
 
     suspend fun scanMirrorForPackage(pkg: ApkPackage): MirrorCheckResult = withContext(Dispatchers.IO) {
         val url = pkg.mirrorUrl.ifBlank { pkg.primaryDownloadUrl }
