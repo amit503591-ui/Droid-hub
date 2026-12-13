@@ -16,6 +16,11 @@
 -keep class kotlin.Metadata { *; }
 -dontwarn kotlinx.coroutines.**
 
+# Keep Google Mobile Ads / AdMob SDK classes for R8 release builds
+-keep public class com.google.android.gms.ads.** { public *; }
+-keep public class com.google.ads.** { public *; }
+-dontwarn com.google.android.gms.ads.**
+
 # Strip verbose debug logs in release builds
 -assumenosideeffects class android.util.Log {
     public static int d(...);

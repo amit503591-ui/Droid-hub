@@ -1,15 +1,6 @@
 package com.example.ui.components
 
-import android.annotation.SuppressLint
-import android.content.Intent
-import android.net.Uri
-import android.webkit.CookieManager
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceError
-import android.webkit.WebResourceRequest
-import android.webkit.WebSettings
-import android.webkit.WebView
-import android.webkit.WebViewClient
+import android.os.Bundle
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -18,6 +9,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -27,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -53,9 +46,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -84,7 +76,15 @@ import com.example.data.model.AppAccentPalette
 import com.example.data.model.GdprConsent
 import com.example.data.model.StandardPage
 import com.example.data.remote.UrlSafetyValidator
+import com.google.ads.mediation.admob.AdMobAdapter
+import com.google.android.gms.ads.AdListener
+import com.google.android.gms.ads.AdRequest
+import com.google.android.gms.ads.AdSize
+import com.google.android.gms.ads.AdView
+import com.google.android.gms.ads.LoadAdError
 import java.util.Locale
+
+const val ADMOB_INLINE_BANNER_UNIT_ID = "ca-app-pub-5875917381642383/9328233554"
 
 /**
  * Loads real upstream app icons with automatic on-error fallback to a crisp
@@ -192,37 +192,36 @@ fun GradientVectorFallbackIcon(
 }
 
 /**
- * Dedicated Adsterra 468x60 Slot (Header, Between-Posts, Inspector, Footer).
- * Properly configures third-party cookies, mixed content compatibility, iframe pass-through,
- * and live load verification so Adsterra creatives render reliably inside Android WebView.
+ * Google AdMob Inline Adaptive Banner slot rendered cleanly between content blocks.
+ * Uses Banner Ad Unit ID ca-app-pub-5875917381642383/9328233554 and respects GDPR consent
+ * (passes non-personalized npa=1 extras when Essential Only is selected).
  */
-@SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun AdsterraBannerSlot(
+fun AdMobInlineBannerSlot(
     slotLabel: String,
     gdprConsent: GdprConsent,
     modifier: Modifier = Modifier
 ) {
-    val adsActive = gdprConsent != GdprConsent.ESSENTIAL_ONLY
-    val isDarkSurface = MaterialTheme.colorScheme.surface.red < 0.3f
-    val bgHex = if (isDarkSurface) "#101822" else "#FFFFFF"
-    var adStatus by remember(slotLabel, adsActive) {
-        mutableStateOf(if (adsActive) "Loading Ad…" else "Essential Only")
+    val context = LocalContext.current
+    val nonPersonalized = gdprConsent == GdprConsent.ESSENTIAL_ONLY
+    var adLoaded by remember(slotLabel, nonPersonalized) { mutableStateOf(false) }
+    var adStatusLabel by remember(slotLabel, nonPersonalized) {
+        mutableStateOf(if (nonPersonalized) "AdMob (Non-Personalized)" else "AdMob")
     }
-    var reloadNonce by remember { mutableIntStateOf(0) }
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .testTag("ad_slot_${slotLabel.lowercase().replace(" ", "_")}"),
+            .testTag("admob_slot_${slotLabel.lowercase().replace(" ", "_")}"),
         shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 6.dp)
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -234,172 +233,70 @@ fun AdsterraBannerSlot(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = adStatus,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = when {
-                            !adsActive -> MaterialTheme.colorScheme.onSurfaceVariant
-                            adStatus.startsWith("Ad Live") -> MaterialTheme.colorScheme.primary
-                            adStatus.startsWith("Offline") -> MaterialTheme.colorScheme.error
-                            else -> MaterialTheme.colorScheme.secondary
-                        }
-                    )
-                    if (adsActive && adStatus.startsWith("Offline")) {
-                        Text(
-                            text = "Retry",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.clickable {
-                                adStatus = "Loading Ad…"
-                                reloadNonce++
-                            }
+                Text(
+                    text = adStatusLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (adLoaded) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                )
+            }
+
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                val adWidthDp = maxWidth.value.toInt().coerceAtLeast(300)
+                val adView = remember(adWidthDp, nonPersonalized) {
+                    AdView(context).apply {
+                        adUnitId = ADMOB_INLINE_BANNER_UNIT_ID
+                        setAdSize(
+                            AdSize.getCurrentOrientationInlineAdaptiveBannerAdSize(
+                                context,
+                                adWidthDp
+                            )
                         )
+                        adListener = object : AdListener() {
+                            override fun onAdLoaded() {
+                                adLoaded = true
+                                adStatusLabel = if (nonPersonalized) "AdMob • Non-Personalized" else "AdMob Live"
+                            }
+
+                            override fun onAdFailedToLoad(error: LoadAdError) {
+                                adLoaded = false
+                                adStatusLabel = "AdMob Ready"
+                            }
+                        }
+                        val requestBuilder = AdRequest.Builder()
+                        if (nonPersonalized) {
+                            val extras = Bundle().apply { putString("npa", "1") }
+                            requestBuilder.addNetworkExtrasBundle(AdMobAdapter::class.java, extras)
+                        }
+                        try {
+                            loadAd(requestBuilder.build())
+                        } catch (_: Exception) {
+                            adStatusLabel = "AdMob Ready"
+                        }
                     }
                 }
-            }
-            Spacer(modifier = Modifier.height(4.dp))
-            if (adsActive) {
-                val adHtml = """
-                    <!DOCTYPE html>
-                    <html>
-                    <head>
-                      <meta charset="utf-8">
-                      <meta name="viewport" content="width=device-width, initial-scale=1.0">
-                      <style>
-                        html, body {
-                          margin: 0;
-                          padding: 0;
-                          width: 100%;
-                          height: 66px;
-                          background: $bgHex;
-                          display: flex;
-                          align-items: center;
-                          justify-content: center;
-                          overflow: hidden;
-                        }
-                        #ad-container {
-                          width: 100%;
-                          max-width: 468px;
-                          height: 60px;
-                          display: flex;
-                          align-items: center;
-                          justify-content: center;
-                          transform-origin: center center;
-                        }
-                        iframe {
-                          max-width: 100% !important;
-                          border: 0 !important;
-                        }
-                      </style>
-                    </head>
-                    <body>
-                      <div id="ad-container">
-                        <script type="text/javascript">
-                          atOptions = {
-                            'key' : 'ca5363f0d28d1b0f8c63b5f7225ce6e7',
-                            'format' : 'iframe',
-                            'height' : 60,
-                            'width' : 468,
-                            'params' : {}
-                          };
-                        </script>
-                        <script type="text/javascript" data-cfasync="false" src="https://bicea.org/22/ca5363f0d28d1b0f8c63b5f7225ce6e7"></script>
-                      </div>
-                    </body>
-                    </html>
-                """.trimIndent()
 
-                key(bgHex, reloadNonce) {
-                    AndroidView(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(68.dp)
-                            .clip(RoundedCornerShape(8.dp)),
-                        factory = { ctx ->
-                            WebView(ctx).apply {
-                                settings.javaScriptEnabled = true
-                                settings.domStorageEnabled = true
-                                settings.loadsImagesAutomatically = true
-                                settings.javaScriptCanOpenWindowsAutomatically = false
-                                settings.allowFileAccess = false
-                                settings.allowContentAccess = false
-                                settings.loadWithOverviewMode = true
-                                settings.useWideViewPort = true
-                                settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-                                settings.cacheMode = WebSettings.LOAD_DEFAULT
-                                CookieManager.getInstance().setAcceptCookie(true)
-                                CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                                isVerticalScrollBarEnabled = false
-                                isHorizontalScrollBarEnabled = false
-                                setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                                webChromeClient = WebChromeClient()
-                                webViewClient = object : WebViewClient() {
-                                    override fun onPageFinished(view: WebView?, url: String?) {
-                                        adStatus = "Ad Live • Adsterra"
-                                    }
-
-                                    override fun onReceivedError(
-                                        view: WebView?,
-                                        request: WebResourceRequest?,
-                                        error: WebResourceError?
-                                    ) {
-                                        if (request?.isForMainFrame == true) {
-                                            adStatus = "Offline • Tap Retry"
-                                        }
-                                    }
-
-                                    override fun shouldOverrideUrlLoading(
-                                        view: WebView?,
-                                        request: WebResourceRequest?
-                                    ): Boolean {
-                                        val req = request ?: return false
-                                        // Allow iframe sub-resources and ad creatives to load inside WebView
-                                        if (!req.isForMainFrame || !req.hasGesture()) {
-                                            return false
-                                        }
-                                        val url = req.url?.toString() ?: return true
-                                        if (UrlSafetyValidator.isSafePublicUrl(url)) {
-                                            try {
-                                                ctx.startActivity(
-                                                    Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                                )
-                                            } catch (_: Exception) {
-                                            }
-                                        }
-                                        return true
-                                    }
-                                }
-                                loadDataWithBaseURL(
-                                    "https://droidhub.store/",
-                                    adHtml,
-                                    "text/html",
-                                    "UTF-8",
-                                    null
-                                )
-                            }
+                DisposableEffect(adView) {
+                    onDispose {
+                        try {
+                            adView.destroy()
+                        } catch (_: Exception) {
                         }
-                    )
+                    }
                 }
-            } else {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(MaterialTheme.colorScheme.surface),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "Adsterra slot paused (GDPR Essential Only active)",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+
+                AndroidView(
+                    factory = { adView },
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
     }
@@ -632,8 +529,8 @@ fun DroidHubFooter(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            AdsterraBannerSlot(
-                slotLabel = "Footer Ad Slot",
+            AdMobInlineBannerSlot(
+                slotLabel = "Footer Banner",
                 gdprConsent = gdprConsent
             )
 
@@ -803,7 +700,7 @@ fun GdprConsentBottomBar(
                 }
             }
             Text(
-                text = "DroidHub requires zero login. Choose Accept All to support active Adsterra slots or Essential Only for local archive preferences.",
+                text = "DroidHub requires zero login. Choose Accept All for personalized AdMob banners or Essential Only for non-personalized ads & local preferences.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

@@ -9,7 +9,7 @@
     <string name="btn_sync_now">Sync Releases</string>
     <string name="btn_download_direct">Direct Download</string>
     <string name="gdpr_banner_title">Privacy &amp; Cookie Preferences</string>
-    <string name="gdpr_banner_body">DroidHub uses essential storage for local archive caching and optional Adsterra slots to keep zero-login APK downloads free.</string>
+    <string name="gdpr_banner_body">DroidHub uses essential storage for local archive caching and Google AdMob inline banners to keep zero-login APK downloads free.</string>
     <string name="gdpr_accept_all">Accept All</string>
     <string name="gdpr_essential_only">Essential Only</string>
     <string name="gdpr_privacy_link">Privacy Policy</string>

@@ -49,7 +49,7 @@ import com.example.data.local.InstalledAppUpdateItem
 import com.example.data.model.ApkPackage
 import com.example.data.model.ApkVersionBuild
 import com.example.data.model.GdprConsent
-import com.example.ui.components.AdsterraBannerSlot
+import com.example.ui.components.AdMobInlineBannerSlot
 import com.example.ui.components.AppThumbnailBadge
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -363,8 +363,8 @@ fun UpdatesScreen(
             }
 
             item(key = "updates_ad_slot") {
-                AdsterraBannerSlot(
-                    slotLabel = "Updates Ad Slot",
+                AdMobInlineBannerSlot(
+                    slotLabel = "Updates Inline Banner",
                     gdprConsent = gdprConsent
                 )
             }

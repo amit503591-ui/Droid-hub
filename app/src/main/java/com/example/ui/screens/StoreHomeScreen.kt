@@ -62,7 +62,7 @@ import com.example.data.model.ApkPackage
 import com.example.data.model.ApkVersionBuild
 import com.example.data.model.GdprConsent
 import com.example.data.model.StandardPage
-import com.example.ui.components.AdsterraBannerSlot
+import com.example.ui.components.AdMobInlineBannerSlot
 import com.example.ui.components.AppThumbnailBadge
 import com.example.ui.components.DroidHubFooter
 import com.example.ui.components.formatDownloads
@@ -114,15 +114,7 @@ fun StoreHomeScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // 1. Dedicated Header Ad Slot (Active Default)
-            item(key = "header_ad_slot") {
-                AdsterraBannerSlot(
-                    slotLabel = "Header Ad Slot",
-                    gdprConsent = gdprConsent
-                )
-            }
-
-            // 2. Most Downloaded & Popular Showcase directly below Header
+            // 1. Most Downloaded & Popular Showcase directly below Header
             if (popularPackages.isNotEmpty()) {
                 item(key = "popular_header") {
                     Row(
@@ -170,6 +162,14 @@ fun StoreHomeScreen(
                         }
                     }
                 }
+            }
+
+            // 2. Inline AdMob Banner between Popular Apps and Hero Banner
+            item(key = "between_popular_admob_slot") {
+                AdMobInlineBannerSlot(
+                    slotLabel = "Featured Inline Banner",
+                    gdprConsent = gdprConsent
+                )
             }
 
             // 3. Hero Editorial Showcase Banner with Request APK & Donate CTA
@@ -318,7 +318,7 @@ fun StoreHomeScreen(
                     }
                 }
             } else {
-                // 8. Indexed App Feed with Between-Posts Adsterra Slots
+                // 8. Indexed App Feed with Inline AdMob Banners Between Content
                 itemsIndexed(
                     items = catalogPackages,
                     key = { _, pkg -> pkg.packageId }
@@ -333,9 +333,9 @@ fun StoreHomeScreen(
                                 onDirectDownload(pkg, latest)
                             }
                         )
-                        if (index == 3 || index == 11) {
-                            AdsterraBannerSlot(
-                                slotLabel = "Between-Posts Ad Slot",
+                        if (index == 2 || index == 8 || (index > 8 && (index - 8) % 10 == 0)) {
+                            AdMobInlineBannerSlot(
+                                slotLabel = "In-Feed Banner",
                                 gdprConsent = gdprConsent
                             )
                         }

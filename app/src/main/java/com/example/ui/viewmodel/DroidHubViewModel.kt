@@ -191,9 +191,9 @@ class DroidHubViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             repository.setGdprConsent(consent)
             val msg = if (consent == GdprConsent.ACCEPT_ALL) {
-                "GDPR preference saved: All cookies & Adsterra slots enabled"
+                "GDPR preference saved: Personalized Google AdMob banners enabled"
             } else {
-                "GDPR preference saved: Essential storage only"
+                "GDPR preference saved: Non-personalized AdMob & essential storage only"
             }
             _snackbarEvents.tryEmit(msg)
         }

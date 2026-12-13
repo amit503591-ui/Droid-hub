@@ -73,7 +73,7 @@ import androidx.compose.ui.unit.dp
 import com.example.data.model.AppAccentPalette
 import com.example.data.model.GdprConsent
 import com.example.data.model.StandardPage
-import com.example.ui.components.AdsterraBannerSlot
+import com.example.ui.components.AdMobInlineBannerSlot
 
 const val PAYPAL_DONATION_ID = "mobitricksin@gmail.com"
 
@@ -339,8 +339,8 @@ fun PagesAndSeoHubScreen(
         }
 
         item(key = "pages_ad_slot") {
-            AdsterraBannerSlot(
-                slotLabel = "Compliance Footer Ad Slot",
+            AdMobInlineBannerSlot(
+                slotLabel = "Pages Inline Banner",
                 gdprConsent = gdprConsent
             )
         }
@@ -550,7 +550,7 @@ fun StandardPageReaderModal(
                     )
                     Text(
                         text = "DroidHub operates without user accounts, sign-in tracking, or server-side personal profiles. Your theme choice, local catalog cache, and download log stay strictly on your device.\n\n" +
-                            "Advertising & Cookies: When 'Accept All' is selected, DroidHub renders Adsterra 468x60 slots to fund bandwidth and mirror indexing. Choosing 'Essential Only' pauses ad script loading immediately.",
+                            "Advertising & Cookies: When 'Accept All' is selected, DroidHub renders Google AdMob inline banners to fund bandwidth and mirror indexing. Choosing 'Essential Only' switches AdMob to non-personalized ad requests (npa=1).",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

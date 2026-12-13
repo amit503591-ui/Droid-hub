@@ -65,11 +65,22 @@ import com.example.ui.screens.UpstreamSyncScreen
 import com.example.ui.theme.DroidHubTheme
 import com.example.ui.viewmodel.DroidHubViewModel
 import com.example.ui.viewmodel.StoreTab
+import com.google.android.gms.ads.MobileAds
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                MobileAds.initialize(applicationContext) {}
+            } catch (_: Exception) {
+                // Keep app resilient if Play Services is unavailable
+            }
+        }
         setContent {
             val viewModel: DroidHubViewModel = viewModel()
             val isDarkMode by viewModel.isDarkMode.collectAsStateWithLifecycle()

@@ -402,9 +402,9 @@ fun AppInspectorModal(
                 }
             }
 
-            // 4th Dedicated Adsterra Slot inside Inspector
-            AdsterraBannerSlot(
-                slotLabel = "Inspector Ad Slot",
+            // Inline AdMob Banner inside Inspector
+            AdMobInlineBannerSlot(
+                slotLabel = "Inspector Banner",
                 gdprConsent = gdprConsent
             )
         }
